@@ -7,6 +7,7 @@ class FraudEnv:
         self.done = False
         self.step_count = 0
         self.max_steps = 10
+        self.history = []
 
     def reset(self) -> dict:
         """Simulate a new transaction and reset the episode."""
@@ -19,6 +20,7 @@ class FraudEnv:
         }
         self.done = False
         self.step_count = 0
+        self.history = []
         return self.current_txn
 
     def _is_fraud(self, txn: dict) -> bool:
@@ -28,6 +30,19 @@ class FraudEnv:
             and txn["amount_deviation"] > 5
             and txn["geo_risk_score"] > 0.7
         )
+
+    def _is_aml(self) -> bool:
+        """Detect structuring pattern: small, small, small → big. Hidden from agent."""
+        if len(self.history) < 4:
+            return False
+
+        recent = self.history[-4:]
+        avg_amount = sum(t["amount"] for t in recent) / len(recent)
+
+        small_txns = [t for t in recent if t["amount"] < avg_amount * 0.5]
+        large_txns = [t for t in recent if t["amount"] > avg_amount * 3]
+
+        return len(small_txns) >= 3 and len(large_txns) >= 1
 
     def step(self, action: str) -> dict:
         """
@@ -48,13 +63,17 @@ class FraudEnv:
         self.step_count += 1
 
         is_fraud = self._is_fraud(self.current_txn)
+        is_aml = self._is_aml()
+        is_risky = is_fraud or is_aml
 
         if action == "APPROVE":
-            reward = -5 if is_fraud else 1
+            reward = -5 if is_risky else 1
         else:  # REJECT
-            reward = 1 if is_fraud else -2
+            reward = 1 if is_risky else -2
 
         self.done = self.step_count >= self.max_steps
+
+        self.history.append(self.current_txn)
 
         next_txn = {
             "amount": random.randint(100, 10000),

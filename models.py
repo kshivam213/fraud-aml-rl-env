@@ -16,7 +16,10 @@ class ActionRequest(BaseModel):
 
 class TransactionState(BaseModel):
     amount: int
-    is_fraud: int
+    txn_velocity_1h: int
+    amount_deviation: float
+    is_new_beneficiary: bool
+    geo_risk_score: float
 
 
 class ResetResponse(BaseModel):
@@ -24,8 +27,7 @@ class ResetResponse(BaseModel):
 
 
 class StepResponse(BaseModel):
-    transaction: TransactionState
-    action: str
+    state: TransactionState
     reward: int
     done: bool
 
